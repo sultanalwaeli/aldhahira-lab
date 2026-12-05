@@ -1692,6 +1692,13 @@ function renderMathV20(host,v){
  else {const X=320,Y=165,k=22;for(let i=-6;i<=6;i++){add('line',{x1:X+i*k,y1:Y-6*k,x2:X+i*k,y2:Y+6*k,stroke:'#dce7eb'});add('line',{x1:X-6*k,y1:Y+i*k,x2:X+6*k,y2:Y+i*k,stroke:'#dce7eb'});if(i){txt(X+i*k,Y+17,i);txt(X-17,Y-i*k+5,i);}}add('path',{d:`M${X-145} ${Y} H${X+145} M${X} ${Y-145} V${Y+145}`,stroke:'#123e59','stroke-width':2});txt(X+158,Y,'س');txt(X,Y-150,'ص');add('circle',{cx:X+v.x*k,cy:Y-v.y*k,r:6,fill:'#087f82'});txt(X+v.x*k,Y-v.y*k-12,'أ');}
 }
 
+function renderMathV24(host,v){
+ const svg=svgElement('svg',{viewBox:'0 0 640 230',role:'img','aria-label':'تمثيل رياضي'});host.appendChild(svg);
+ const add=(tag,a,t)=>svg.appendChild(svgElement(tag,a,t));const txt=(x,y,t)=>add('text',{x,y,'text-anchor':'middle',fill:'#123e59','font-size':18},t);
+ if(v.type==='mathRect'){let k=Math.min(380/v.w,140/v.h),w=v.w*k,h=v.h*k,x=(640-w)/2,y=45;add('rect',{x,y,width:w,height:h,fill:'#d7efea',stroke:'#087f82','stroke-width':3});txt(320,30,v.w+' سم');txt(x-40,y+h/2,v.h+' سم');}
+ if(v.type==='mathBalls'){add('rect',{x:80,y:20,width:480,height:190,rx:16,fill:'#f1f7f8',stroke:'#7894a5'});for(let i=0;i<v.a+v.b;i++)add('circle',{cx:125+(i%7)*62,cy:65+Math.floor(i/7)*65,r:23,fill:i<v.a?'#c44c4c':'#347bb0',stroke:'#123e59'});}
+ if(v.type==='mathPattern'){for(let n=1;n<=3;n++){let x=35+(n-1)*195;for(let j=0;j<n;j++)add('rect',{x:x+j*42,y:60,width:42,height:42,fill:'#d7efea',stroke:'#087f82','stroke-width':3});txt(x+n*21,145,'الشكل '+n);}}
+}
 function renderAssessmentSimulation(q){
 
  const host=$('simulation');
@@ -1720,6 +1727,7 @@ function renderAssessmentSimulation(q){
  else if(v.type==='punnett'){
   renderPunnett(host,v);
  }
+ else if(['mathRect','mathBalls','mathPattern'].includes(v.type)){renderMathV24(host,v);}
  else if(['mathL','mathGrid'].includes(v.type)){ renderMathV20(host,v); }
  else if(['atom','cells','line','earthLayers'].includes(v.type)){
   renderV18Scientific(host,v);
