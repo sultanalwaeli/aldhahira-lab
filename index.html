@@ -1674,6 +1674,13 @@ $('code').addEventListener('keydown',e=>{
    محرك الرسومات المرتبطة بالأسئلة
 =================================== */
 
+function renderMathV20(host,v){
+ const box=document.createElement('div');box.className='lab';const svg=svgElement('svg',{viewBox:'0 0 640 340',role:'img','aria-label':'رسم هندسي'});box.appendChild(svg);host.appendChild(box);
+ const add=(tag,a,t)=>svg.appendChild(svgElement(tag,a,t));const txt=(x,y,t)=>add('text',{x,y,'text-anchor':'middle',fill:'#123e59','font-size':17},t);
+ if(v.type==='mathL'){const w=Number(v.w),h=Number(v.h),a=Number(v.a),b=Number(v.b),k=Math.min(440/w,230/h),X=90,Y=45,W=w*k,H=h*k,A=a*k,B=b*k;add('path',{d:`M${X} ${Y} h${W} v${H-B} h${-A} v${B} h${-(W-A)} Z`,fill:'#d7efea',stroke:'#087f82','stroke-width':3});add('path',{d:`M${X+W} ${Y+H-B} v${B} h${-A}`,fill:'none',stroke:'#8497a0','stroke-dasharray':'5 5'});txt(X+W/2,Y-12,`${w} م`);txt(X-30,Y+H/2,`${h} م`);txt(X+W-A/2,Y+H-B-9,`${a} م`);txt(X+W+27,Y+H-B/2,`${b} م`);}
+ else {const X=320,Y=165,k=22;for(let i=-6;i<=6;i++){add('line',{x1:X+i*k,y1:Y-6*k,x2:X+i*k,y2:Y+6*k,stroke:'#dce7eb'});add('line',{x1:X-6*k,y1:Y+i*k,x2:X+6*k,y2:Y+i*k,stroke:'#dce7eb'});if(i){txt(X+i*k,Y+17,i);txt(X-17,Y-i*k+5,i);}}add('path',{d:`M${X-145} ${Y} H${X+145} M${X} ${Y-145} V${Y+145}`,stroke:'#123e59','stroke-width':2});txt(X+158,Y,'س');txt(X,Y-150,'ص');add('circle',{cx:X+v.x*k,cy:Y-v.y*k,r:6,fill:'#087f82'});txt(X+v.x*k,Y-v.y*k-12,'أ');}
+}
+
 function renderAssessmentSimulation(q){
 
  const host=$('simulation');
@@ -1702,6 +1709,7 @@ function renderAssessmentSimulation(q){
  else if(v.type==='punnett'){
   renderPunnett(host,v);
  }
+ else if(['mathL','mathGrid'].includes(v.type)){ renderMathV20(host,v); }
  else if(['atom','cells','line','earthLayers'].includes(v.type)){
   renderV18Scientific(host,v);
  }
