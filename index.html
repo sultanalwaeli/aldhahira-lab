@@ -954,6 +954,7 @@ main {
   </div>
   <div class="toolbar-links">
     <button type="button" onclick="goDashboard()">الرئيسية</button>
+    <button type="button" onclick="v27Open()">شهاداتي وإنجازاتي</button>
     <button type="button" id="jumpToAssessment" onclick="jumpToLabQuestions()" hidden>الانتقال إلى الأسئلة ↓</button>
     <button type="button" onclick="logout()" class="toolbar-exit">خروج</button>
   </div>
@@ -1095,6 +1096,7 @@ main {
    </div>
   </div>
 
+ <div class="card" id="v27Wallet"><div class="topline"><div><div class="section-kicker">رحلة نحو التميز</div><h2>شهاداتي وإنجازاتي</h2></div><button id="v27Refresh" onclick="v27Load()">عرض وتحديث الشهادات</button></div><p class="muted">شهادة لكل مرحلة مجتازة، وشهادتا تميز ووسام شامل.</p><div id="v27Progress"></div><p id="v27Message" role="status"></p><div class="grid" id="v27List"></div></div>
  <div class="card"><div class="section-kicker">التحديات التدريبية</div><h2 class="section-heading">مراحل الرياضيات والعلوم</h2><div class="grid" id="stages"></div></div>
 
 </section>
@@ -1339,7 +1341,7 @@ let requestBusy = false;
 
 // عنوان الوسيط الآمن بعد نشر Cloudflare Worker (لا تضع أسرارًا هنا)
 const DAHIRA_API_URL = 'https://aldhahira-timss-api.sultan-alwaeli.workers.dev';
-const ALLOWED_API_METHODS = new Set(['dhStudentLogin','dhChallengeStatus','dhStartChallenge','dhSubmitChallengeAnswer','dhPortalProgress']);
+const ALLOWED_API_METHODS = new Set(['dhStudentLogin','dhChallengeStatus','dhStartChallenge','dhSubmitChallengeAnswer','dhPortalProgress','dhGetMyCertificates','dhGetCertificate']);
 async function api(name,args,success){
   if(!ALLOWED_API_METHODS.has(name)) { showApiError('عملية غير مسموحة'); return; }
   if(DAHIRA_API_URL.includes('REPLACE-WITH-YOUR-WORKER')) {
@@ -1617,7 +1619,7 @@ function submitAnswer(){
     ' | النتيجة: '+r.correct+
     '/'+r.total+
     ' ('+r.percentage+'%) '+
-    (r.passed?'— اجتزت المرحلة!':
+    (r.passed?'— اجتزت المرحلة! شهادتك متاحة في شهاداتي وإنجازاتي.':
               '— لم تحقق نسبة الاجتياز.');
 
    $('backBtn').style.display='inline-block';
@@ -1655,6 +1657,7 @@ function backToStages(){
 }
 
 function logout(){
+ v27Reset();
 
  session='';
  requestBusy=false;
@@ -2851,6 +2854,22 @@ c.addEventListener('pointerdown',e=>{if(current||e.button!==0)return;c.setPointe
 head.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;const r=p.getBoundingClientRect();drag=[e.clientX-r.left,e.clientY-r.top];head.setPointerCapture(e.pointerId)});head.addEventListener('pointermove',e=>{if(!drag)return;p.style.right='auto';p.style.bottom='auto';p.style.left=Math.max(0,Math.min(innerWidth-p.offsetWidth,e.clientX-drag[0]))+'px';p.style.top=Math.max(0,Math.min(innerHeight-p.offsetHeight,e.clientY-drag[1]))+'px'});for(const ev of ['pointerup','pointercancel','lostpointercapture'])head.addEventListener(ev,()=>drag=null);window.addEventListener('resize',()=>{p.style.left=p.style.top=p.style.right=p.style.bottom=''});p.addEventListener('keydown',e=>{if(e.key==='Escape'){close();t.focus()}});
 const challenge=g('challenge');new MutationObserver(()=>{if(getComputedStyle(challenge).display==='none')reset()}).observe(challenge,{attributes:true,attributeFilter:['style','hidden','class']});new MutationObserver(reset).observe(g('question'),{childList:true,characterData:true,subtree:true});
 })();
+</script>
+
+<script>
+// V27: isolated certificate requests; no changes to challenge request state.
+let v27Epoch=0, v27Busy=false;
+function v27Reset(){v27Epoch++;v27Busy=false;$('v27List').replaceChildren();$('v27Progress').replaceChildren();$('v27Message').textContent='';$('v27Refresh').disabled=false;}
+async function v27Request(method,args){
+ if(!ALLOWED_API_METHODS.has(method))throw Error('عملية غير مسموحة');
+ const c=new AbortController(),t=setTimeout(()=>c.abort(),35000);
+ try{const r=await fetch(DAHIRA_API_URL+'/api',{method:'POST',mode:'cors',cache:'no-store',credentials:'omit',headers:{'Content-Type':'application/json'},body:JSON.stringify({method,args}),signal:c.signal});const d=await r.json();if(!r.ok||d.error)throw Error(d.error||'تعذر الاتصال');return d;}finally{clearTimeout(t);}
+}
+function v27Open(){if(!session)return;if($('challenge').style.display==='block'&&active&&!$('backBtn').style.display.includes('inline')){alert('أكمل التحدي الحالي أولًا');return;}goDashboard();$('v27Wallet').scrollIntoView({behavior:'smooth'});v27Load();}
+function v27Node(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e;}
+async function v27Load(){if(!session||v27Busy)return;const token=session,epoch=++v27Epoch;v27Busy=true;$('v27Refresh').disabled=true;$('v27Message').textContent='جارٍ تحميل الإنجازات…';$('v27List').replaceChildren();$('v27Progress').replaceChildren();try{const [d,st]=await Promise.all([v27Request('dhGetMyCertificates',[token]),v27Request('dhChallengeStatus',[token])]);if(session!==token||epoch!==v27Epoch)return;const list=d.certificates;if(!Array.isArray(list)||!Array.isArray(st.stages))throw Error('استجابة غير مكتملة');for(const subject of ['الرياضيات','العلوم']){const n=st.stages.filter(x=>x.subject===subject&&x.passed).length;$('v27Progress').append(v27Node('p',subject+' — '+n+' / 6 مراحل مجتازة'));} $('v27Message').textContent=list.length?'الإنجازات المستحقة: '+list.length+' من 15':'لم تستحق شهادة بعد. اجتز المرحلة الأولى لتبدأ رحلتك.';for(const item of list){const tile=v27Node('div','','tile');tile.append(v27Node('h3',item.title),v27Node('p',item.status==='issued'?'صادرة':item.status==='blocked'?'غير متاحة':'مستحقة'));const b=v27Node('button',item.status==='issued'?'عرض / حفظ PDF':'إصدار الشهادة');b.disabled=item.status==='blocked';b.onclick=()=>v27Issue(item.key,b);tile.append(b);$('v27List').append(tile);}}catch(e){if(session===token&&epoch===v27Epoch)$('v27Message').textContent=e.message||'تعذر تحميل الشهادات';}finally{if(epoch===v27Epoch){v27Busy=false;$('v27Refresh').disabled=false;}}}
+async function v27Issue(key,b){if(!session||b.disabled)return;const token=session,epoch=v27Epoch;const w=window.open('','_blank');if(!w){$('v27Message').textContent='اسمح بالنوافذ المنبثقة ثم أعد المحاولة';return;}w.opener=null;w.document.body.textContent='جارٍ تجهيز الشهادة…';b.disabled=true;try{const c=await v27Request('dhGetCertificate',[token,key]);if(session!==token||epoch!==v27Epoch){w.close();return;}if(!c.number||!c.studentName||!c.schoolName||!c.title)throw Error('بيانات الشهادة غير مكتملة');v27Print(w,c);b.textContent='عرض / حفظ PDF';}catch(e){w.close();if(session===token&&epoch===v27Epoch)$('v27Message').textContent=e.message||'تعذر إصدار الشهادة';}finally{b.disabled=false;}}
+function v27Print(w,c){const d=w.document;d.documentElement.lang='ar';d.documentElement.dir='rtl';d.title='شهادة '+c.number;const style=d.createElement('style');style.textContent=`*{box-sizing:border-box}body{margin:0;background:#e9eff2;font-family:Tahoma,Arial,sans-serif;color:#12384e;text-align:center}.paper{width:277mm;min-height:190mm;margin:12px auto;padding:10mm 16mm;background:#fcfaf4;border:3mm double #bc9552;position:relative;overflow-wrap:anywhere}.paper:before{content:'';display:block;height:5px;background:linear-gradient(90deg,#12384e,#087f82,#bc9552);margin-bottom:15px}h1{font-size:36px;margin:15px 0;color:#087f82}h2{font-size:29px;margin:16px 0;color:#12384e}p{font-size:18px;line-height:1.6;margin:8px 0}.meta{font-size:12px;direction:ltr;margin-top:16px}.seal{font-size:32px;color:#bc9552}button{padding:12px 22px;margin:12px;background:#087f82;color:white;border:0;border-radius:8px;cursor:pointer}@page{size:A4 landscape;margin:10mm}@media print{body{background:white}.paper{margin:0;width:100%;min-height:185mm;break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}button{display:none}}@media screen and (max-width:1050px){.paper{width:96%;min-height:0;padding:20px}}`;d.head.append(style);d.body.replaceChildren();const paper=d.createElement('article');paper.className='paper';function add(tag,t,cls){const e=d.createElement(tag);e.textContent=t;if(cls)e.className=cls;paper.append(e);}add('p','سلطنة عمان');add('p','المختبر الافتراضي للظاهرة | TIMSS 2027');add('div','✦','seal');add('h1',c.type==='وسام'?'وسام التميز العلمي':c.type==='تميز'?'شهادة تميز':'شهادة اجتياز');add('p','تُمنح هذه الشهادة إلى');add('h2',c.studentName);add('p',c.schoolName+' — الصف الثامن');add('p',c.title);add('p','ضمن برنامج الاستعداد للدراسة الدولية في الرياضيات والعلوم');add('p','بالعلم نرتقي وبالمثابرة نصنع المستقبل');add('p','تاريخ الإصدار: '+c.issuedAt);add('div',c.number,'meta');d.body.append(paper);const print=d.createElement('button');print.textContent='طباعة / حفظ بصيغة PDF';print.onclick=()=>w.print();d.body.append(print);}
 </script>
 </body>
 </html>
